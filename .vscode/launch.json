@@ -1,0 +1,138 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "type": "java",
+      "name": "ScreenClient",
+      "request": "launch",
+      "mainClass": "LapTrinhMang/GiuaKy.ScreenClient",
+      "projectName": "LapTrinhMang"
+    },
+    {
+      "type": "java",
+      "name": "ScreenServerApp",
+      "request": "launch",
+      "mainClass": "LapTrinhMang/GiuaKy.ScreenServerApp",
+      "projectName": "LapTrinhMang"
+    },
+    {
+      "type": "java",
+      "name": "ScreenServer",
+      "request": "launch",
+      "mainClass": "LapTrinhMang/Buoi7.ScreenServer",
+      "projectName": "LapTrinhMang"
+    },
+    {
+      "type": "java",
+      "name": "ScreenClient",
+      "request": "launch",
+      "mainClass": "LapTrinhMang/Buoi7.ScreenClient",
+      "projectName": "LapTrinhMang"
+    },
+    {
+      "type": "java",
+      "name": "Server",
+      "request": "launch",
+      "mainClass": "LapTrinhMang/Buoi6.Server",
+      "projectName": "LapTrinhMang"
+    },
+    {
+      "type": "java",
+      "name": "Client",
+      "request": "launch",
+      "mainClass": "LapTrinhMang/Buoi6.Client",
+      "projectName": "LapTrinhMang"
+    },
+    {
+      "type": "java",
+      "name": "CaroOnline",
+      "request": "launch",
+      "mainClass": "LapTrinhMang/Buoi5.CaroOnline",
+      "projectName": "LapTrinhMang"
+    },
+    {
+      "type": "java",
+      "name": "CaroServer",
+      "request": "launch",
+      "mainClass": "LapTrinhMang/Buoi5.CaroServer",
+      "projectName": "LapTrinhMang"
+    },
+    {
+      "type": "java",
+      "name": "CaroOffline",
+      "request": "launch",
+      "mainClass": "LapTrinhMang/Buoi5.CaroOffline",
+      "projectName": "LapTrinhMang"
+    },
+    {
+      "type": "java",
+      "name": "DoSAttack",
+      "request": "launch",
+      "mainClass": "LapTrinhMang/Buoi3.DoSAttack",
+      "projectName": "LapTrinhMang"
+    },
+    {
+      "type": "java",
+      "name": "ImprovedAttackServer",
+      "request": "launch",
+      "mainClass": "LapTrinhMang/Buoi3.ImprovedAttackServer",
+      "projectName": "LapTrinhMang"
+    },
+    {
+      "type": "java",
+      "name": "AttackServer",
+      "request": "launch",
+      "mainClass": "LapTrinhMang/Buoi3.AttackServer",
+      "projectName": "LapTrinhMang"
+    },
+    {
+      "type": "java",
+      "name": "DateTimeServer",
+      "request": "launch",
+      "mainClass": "LapTrinhMang/Buoi3.DateTimeServer",
+      "projectName": "LapTrinhMang"
+    },
+    {
+      "type": "java",
+      "name": "TestKetNoi",
+      "request": "launch",
+      "mainClass": "LapTrinhMang/Buoi3.TestKetNoi",
+      "projectName": "LapTrinhMang"
+    },
+    {
+      "type": "java",
+      "name": "TestKetNoi",
+      "request": "launch",
+      "mainClass": "LapTrinhMang/DemoJavaNet.TestKetNoi",
+      "projectName": "LapTrinhMang"
+    },
+    {
+      "type": "java",
+      "name": "getAllip",
+      "request": "launch",
+      "mainClass": "LapTrinhMang/DemoJavaNet.getAllip",
+      "projectName": "LapTrinhMang"
+    },
+    {
+      "type": "java",
+      "name": "chatboxhehe",
+      "request": "launch",
+      "mainClass": "LapTrinhMang/ChatBox.chatboxhehe",
+      "projectName": "LapTrinhMang"
+    },
+    {
+      "type": "java",
+      "name": "demo",
+      "request": "launch",
+      "mainClass": "LapTrinhMang/DemoJavaNet.demo",
+      "projectName": "LapTrinhMang"
+    },
+    {
+      "type": "java",
+      "name": "Run ChatBox",
+      "request": "launch",
+      "mainClass": "ChatBox.chatboxhehe",
+      "projectName": "LapTrinhMang"
+    }
+  ]
+}
