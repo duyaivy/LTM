@@ -17,7 +17,7 @@ class ScreenServer {
     private final ExecutorService clientExec = Executors.newCachedThreadPool();
     private final AtomicInteger clientCount = new AtomicInteger(0);
     private final CopyOnWriteArrayList<ScreenClientHandler> clients = new CopyOnWriteArrayList<>();
-    private static final int MAX_CLIENTS = 50;
+    private static final int MAX_CLIENTS = 20;
 
     void start() throws Exception {
         CaptureTask captureTask = new CaptureTask(latest, clients);
@@ -54,7 +54,6 @@ class ScreenServer {
         clients.forEach(ScreenClientHandler::close);
     }
 
-    // Frame type: 0=Full, 1=Delta
     static record Frame(byte[] data, int seq, int width, int height, long timestamp,
             byte type, int[] rawPixels) {
     }
@@ -65,22 +64,23 @@ class CaptureTask implements Runnable {
     private final CopyOnWriteArrayList<ScreenClientHandler> clients;
     private final Robot robot;
     private final Rectangle capRect;
+
     private final BufferedImage workRgb;
     private final Graphics2D g2;
+
     private final ByteArrayOutputStream bos = new ByteArrayOutputStream(2_000_000);
     private final ImageWriter jpgWriter;
     private final ImageWriteParam param;
     private int seq = 0;
-    private double scale = 0.6; // Giảm xuống 60% để tăng tốc
-    private float quality = 0.45f;
 
-    // HƯỚNG 3: Delta encoding
+    // giữ scale cố định = 1.0
+    private final double scale = 1.0;
+    private float quality = 1.0f;
+
     private int[] prevPixels = null;
-    private int fullFrameInterval = 10; // Gửi full frame mỗi 10 frames
+    private int fullFrameInterval = 30;
     private int framesSinceLastFull = 0;
 
-    // HƯỚNG 1: Tối ưu capture time
-    private final int TARGET_CAPTURE_MS = 15; // Mục tiêu < 15ms
     private long lastAdjustTime = System.currentTimeMillis();
 
     CaptureTask(AtomicReference<ScreenServer.Frame> latest,
@@ -94,7 +94,6 @@ class CaptureTask implements Runnable {
         int h = (int) (capRect.height * scale);
         workRgb = new BufferedImage(w, h, BufferedImage.TYPE_INT_RGB);
         g2 = workRgb.createGraphics();
-        // HƯỚNG 1: Dùng NEAREST_NEIGHBOR thay vì BILINEAR (nhanh hơn 2-3x)
         g2.setRenderingHint(RenderingHints.KEY_INTERPOLATION,
                 RenderingHints.VALUE_INTERPOLATION_NEAREST_NEIGHBOR);
         g2.setRenderingHint(RenderingHints.KEY_RENDERING,
@@ -111,26 +110,19 @@ class CaptureTask implements Runnable {
         try {
             long t0 = System.nanoTime();
 
-            // HƯỚNG 1: Capture tối ưu
             BufferedImage src = robot.createScreenCapture(capRect);
-            long captureMs = (System.nanoTime() - t0) / 1_000_000;
-
-            // Scale nhanh với NEAREST_NEIGHBOR
             g2.drawImage(src, 0, 0, workRgb.getWidth(), workRgb.getHeight(), null);
 
-            // Lấy raw pixels cho delta encoding
             int[] currPixels = ((DataBufferInt) workRgb.getRaster().getDataBuffer()).getData();
 
             byte frameType;
             byte[] frameBytes;
 
-            // HƯỚNG 3: Delta encoding - chỉ gửi pixels thay đổi
             if (prevPixels != null && framesSinceLastFull < fullFrameInterval) {
                 frameBytes = encodeDeltaFrame(prevPixels, currPixels);
-                frameType = 1; // Delta frame
+                frameType = 1;
                 framesSinceLastFull++;
             } else {
-                // Full frame
                 bos.reset();
                 try (var ios = new MemoryCacheImageOutputStream(bos)) {
                     jpgWriter.setOutput(ios);
@@ -138,11 +130,10 @@ class CaptureTask implements Runnable {
                     ios.flush();
                 }
                 frameBytes = bos.toByteArray();
-                frameType = 0; // Full frame
+                frameType = 0;
                 framesSinceLastFull = 0;
             }
 
-            // Lưu pixels cho lần sau
             prevPixels = currPixels.clone();
 
             long timestamp = System.currentTimeMillis();
@@ -153,39 +144,33 @@ class CaptureTask implements Runnable {
 
             long dtMs = (System.nanoTime() - t0) / 1_000_000;
 
-            // HƯỚNG 1 & 2: Adaptive tuning
             if (timestamp - lastAdjustTime > 3000) {
-                adaptiveTuning(dtMs, captureMs, frameBytes.length);
+                adaptiveTuning(dtMs, frameBytes.length);
                 lastAdjustTime = timestamp;
             }
 
             if (seq % 30 == 0) {
                 String type = frameType == 0 ? "FULL" : "DELTA";
-                System.out.printf("Frame %d [%s]: %d bytes (%.1f%% of full), %dms (cap:%dms), q:%.2f, scale:%.2f%n",
-                        seq, type, frameBytes.length,
-                        frameType == 1 ? (100.0 * frameBytes.length / bos.size()) : 100.0,
-                        dtMs, captureMs, quality, scale);
+                System.out.printf("Frame %d [%s]: %d bytes, %dms, q:%.2f%n",
+                        seq, type, frameBytes.length, dtMs, quality);
             }
         } catch (Exception e) {
             System.err.println("Capture error: " + e.getMessage());
         }
     }
 
-    // HƯỚNG 3: Encode delta frame - chỉ gửi pixels thay đổi
     private byte[] encodeDeltaFrame(int[] prev, int[] curr) throws IOException {
         ByteArrayOutputStream deltaStream = new ByteArrayOutputStream();
         DataOutputStream dos = new DataOutputStream(deltaStream);
 
         int changeCount = 0;
-        // Đếm số pixels thay đổi
         for (int i = 0; i < curr.length; i++) {
             if (prev[i] != curr[i])
                 changeCount++;
         }
 
-        // Nếu thay đổi > 30%, gửi full frame thì lợi hơn
-        if (changeCount > curr.length * 0.3) {
-            framesSinceLastFull = fullFrameInterval; // Force full frame next time
+        if (changeCount > curr.length * 0.4) {
+            framesSinceLastFull = fullFrameInterval;
             bos.reset();
             try (var ios = new MemoryCacheImageOutputStream(bos)) {
                 jpgWriter.setOutput(ios);
@@ -195,19 +180,15 @@ class CaptureTask implements Runnable {
             return bos.toByteArray();
         }
 
-        dos.writeInt(changeCount); // Số pixels thay đổi
-
-        // Gửi index + color của pixels thay đổi
+        dos.writeInt(changeCount);
         for (int i = 0; i < curr.length; i++) {
             if (prev[i] != curr[i]) {
-                dos.writeInt(i); // Vị trí pixel
-                dos.writeInt(curr[i]); // Màu mới
+                dos.writeInt(i);
+                dos.writeInt(curr[i]);
             }
         }
-
         dos.flush();
 
-        // HƯỚNG 2: Nén delta data bằng Deflater
         byte[] rawDelta = deltaStream.toByteArray();
         ByteArrayOutputStream compressedStream = new ByteArrayOutputStream();
         Deflater deflater = new Deflater(Deflater.BEST_SPEED);
@@ -224,29 +205,16 @@ class CaptureTask implements Runnable {
         return compressedStream.toByteArray();
     }
 
-    // HƯỚNG 1 & 2: Adaptive tuning theo hiệu năng
-    private void adaptiveTuning(long totalMs, long captureMs, int dataSize) {
-        // Nếu capture quá chậm → giảm resolution
-        if (captureMs > TARGET_CAPTURE_MS && scale > 0.4) {
-            scale -= 0.05;
-            int w = (int) (capRect.width * scale);
-            int h = (int) (capRect.height * scale);
-            workRgb.flush();
-            System.out.println("Reduced scale to " + scale);
-        } else if (captureMs < TARGET_CAPTURE_MS * 0.7 && scale < 0.8) {
-            scale += 0.05;
-            System.out.println("Increased scale to " + scale);
-        }
-
-        // Nếu encode quá chậm → giảm quality
-        if (totalMs > 30 && quality > 0.3f) {
-            quality -= 0.05f;
+    private void adaptiveTuning(long totalMs, int dataSize) {
+        // chỉ thay đổi quality, min = 0.5
+        if (totalMs > 30 && quality > 0.5f) {
+            quality = Math.max(0.5f, quality - 0.05f);
             param.setCompressionQuality(quality);
-            System.out.println("Reduced quality to " + quality);
-        } else if (totalMs < 20 && quality < 0.7f && dataSize < 100_000) {
-            quality += 0.05f;
+            System.out.printf("⬇️ Reduced quality to %.2f%n", quality);
+        } else if (totalMs < 20 && quality < 0.9f && dataSize < 100_000) {
+            quality = Math.min(0.9f, quality + 0.05f);
             param.setCompressionQuality(quality);
-            System.out.println("Increased quality to " + quality);
+            System.out.printf("⬆️ Increased quality to %.2f%n", quality);
         }
     }
 }
@@ -298,8 +266,7 @@ class ScreenClientHandler implements Runnable {
 
                 lastSeq = f.seq();
 
-                // Gửi frame type + data
-                out.writeByte(f.type()); // 0=Full, 1=Delta
+                out.writeByte(f.type());
                 out.writeInt(f.width());
                 out.writeInt(f.height());
                 out.writeInt(f.data().length);
@@ -308,7 +275,6 @@ class ScreenClientHandler implements Runnable {
 
                 totalBytesSent += f.data().length + 9;
 
-                // Log bandwidth mỗi 5 giây
                 long elapsed = System.currentTimeMillis() - startTime;
                 if (elapsed > 5000 && lastSeq % 150 == 0) {
                     double mbps = (totalBytesSent * 8.0 / 1_000_000) / (elapsed / 1000.0);
