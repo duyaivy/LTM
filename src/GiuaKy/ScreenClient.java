@@ -40,7 +40,12 @@ public class ScreenClient extends JFrame {
         statusLabel.setBorder(BorderFactory.createEmptyBorder(5, 10, 5, 10));
         add(statusLabel, BorderLayout.SOUTH);
 
-        setSize(1280, 720);
+        Dimension screenSize = Toolkit.getDefaultToolkit().getScreenSize();
+        int width = screenSize.width;
+        int height = screenSize.height;
+
+        // Áp dụng cho JFrame
+        setSize(width, height);
         setLocationRelativeTo(null);
         setVisible(true);
 
@@ -258,7 +263,7 @@ public class ScreenClient extends JFrame {
 
     public static void main(String[] args) {
         // Cấu hình
-        String serverHost = "localhost";
+        String serverHost = "192.168.209.130";
         int serverPort = 2345;
 
         System.out.println("Starting Screen Client...");
